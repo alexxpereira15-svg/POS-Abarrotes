@@ -5,6 +5,8 @@ export interface Category {
   created_at: string;
 }
 
+export type PromoType = 'NONE' | 'COMBO_QTY' | 'BULK' | 'SALE'
+
 export interface Product {
   id: string;
   category_id: string;
@@ -16,6 +18,10 @@ export interface Product {
   min_stock: number;
   image_url?: string;
   is_active: boolean;
+  promo_type?: PromoType;
+  promo_qty?: number;
+  promo_price?: number;
+  promo_ends_at?: string | null;
 }
 
 export interface Customer {

@@ -6,11 +6,10 @@ import { Product, Category } from '@/types'
 import ProductImage from '@/components/shared/ProductImage'
 import { Search, ShoppingBag, Plus, Minus, Trash2, Send, Store, Lightbulb, Tag } from 'lucide-react'
 
+import { calculateItemSubtotal, getEffectiveUnitPrice, getPromoBadge, hasPromoApplied, isSaleActive } from '@/lib/promos'
+
 interface CartItem extends Product {
   quantity: number;
-  promo_type?: string;
-  promo_qty?: number;
-  promo_price?: number;
 }
 
 // ⚠️ NÚMERO DE WHATSAPP PARA RECIBIR PEDIDOS Y SUGERENCIAS
@@ -51,17 +50,6 @@ export default function CatalogPage() {
     const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase())
     return matchesCategory && matchesSearch
   })
-
-  // Cálculo de subtotal considerando promociones de combo
-  const calculateItemSubtotal = (item: CartItem) => {
-    const { price, quantity, promo_type, promo_qty, promo_price } = item
-    if (promo_type === 'COMBO_QTY' && promo_qty && promo_qty > 0 && promo_price && promo_price > 0) {
-      const combos = Math.floor(quantity / promo_qty)
-      const remainder = quantity % promo_qty
-      return (combos * promo_price) + (remainder * price)
-    }
-    return price * quantity
-  }
 
   const addToCart = (product: Product) => {
     if (product.stock <= 0) return
@@ -212,7 +200,8 @@ export default function CatalogPage() {
               const isOutOfStock = product.stock <= 0
               const cartItem = cart.find(item => item.id === product.id)
               const qtyInCart = cartItem ? cartItem.quantity : 0
-              const hasPromo = product.promo_type === 'COMBO_QTY' && product.promo_qty && product.promo_price
+              const promoBadge = getPromoBadge(product)
+              const saleActive = isSaleActive(product)
 
               return (
                 <div
@@ -227,16 +216,23 @@ export default function CatalogPage() {
                     <h3 className="font-bold text-gray-800 text-sm leading-tight line-clamp-2">{product.name}</h3>
 
                     {/* BADGE VISUAL DE PROMOCIÓN */}
-                    {hasPromo && (
+                    {promoBadge && (
                       <div className="mt-1.5 inline-flex items-center gap-1 bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md text-[10px] font-extrabold border border-amber-200">
                         <Tag className="w-3 h-3 text-amber-600" />
-                        <span>¡{product.promo_qty}x${product.promo_price.toFixed(2)}!</span>
+                        <span>{promoBadge}</span>
                       </div>
                     )}
                   </div>
 
                   <div className="mt-3 pt-2 border-t border-gray-100 flex items-center justify-between">
-                    <span className="text-base font-black text-gray-900">${product.price.toFixed(2)}</span>
+                    {saleActive ? (
+                      <span>
+                        <span className="text-base font-black text-red-600">${product.promo_price.toFixed(2)}</span>{' '}
+                        <span className="text-xs text-gray-400 line-through">${product.price.toFixed(2)}</span>
+                      </span>
+                    ) : (
+                      <span className="text-base font-black text-gray-900">${product.price.toFixed(2)}</span>
+                    )}
 
                     {isOutOfStock ? (
                       <span className="text-[10px] font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded-md">Agotado</span>
@@ -333,18 +329,19 @@ export default function CatalogPage() {
             <div className="flex-1 overflow-y-auto divide-y divide-gray-100 max-h-60 pr-1">
               {cart.map(item => {
                 const subtotal = calculateItemSubtotal(item)
-                const hasPromoApplied = item.promo_type === 'COMBO_QTY' && item.promo_qty && item.quantity >= item.promo_qty
+                const promoApplied = hasPromoApplied(item)
+                const unitPrice = getEffectiveUnitPrice(item, item.quantity)
 
                 return (
                   <div key={item.id} className="py-2.5 flex items-center justify-between gap-2">
                     <div className="flex-1">
                       <div className="flex items-center gap-1">
                         <h4 className="text-xs font-bold text-gray-800 leading-tight">{item.name}</h4>
-                        {hasPromoApplied && (
+                        {promoApplied && (
                           <span className="bg-amber-100 text-amber-800 text-[9px] font-bold px-1 rounded">Promo</span>
                         )}
                       </div>
-                      <span className="text-[11px] text-gray-500">${item.price.toFixed(2)} c/u</span>
+                      <span className="text-[11px] text-gray-500">${unitPrice.toFixed(2)} c/u</span>
                     </div>
 
                     <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-0.5">
