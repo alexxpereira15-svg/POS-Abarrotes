@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Product, Category, Customer, PaymentMethod } from '@/types'
+import ProductImage from '@/components/shared/ProductImage'
 import { Search, ShoppingCart, Trash2, Plus, Minus, DollarSign, X, CheckCircle, Share2, CreditCard, User, AlertTriangle, UserPlus, Tag } from 'lucide-react'
 
 interface CartItem extends Product {
@@ -362,11 +363,7 @@ export default function POSPage() {
                       )}
                     </div>
 
-                    {product.image_url && (
-                      <div className="h-16 w-full bg-gray-50 rounded-md mb-1.5 flex items-center justify-center overflow-hidden">
-                        <img src={product.image_url} alt={product.name} className="h-full object-contain" />
-                      </div>
-                    )}
+                    <ProductImage src={product.image_url} alt={product.name} className="aspect-square w-full rounded-md mb-1.5" iconClassName="w-8 h-8" />
 
                     <h3 className="font-semibold text-gray-800 text-xs line-clamp-2 leading-tight">{product.name}</h3>
 

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Product, Category } from '@/types'
+import ProductImage from '@/components/shared/ProductImage'
 import { Search, ShoppingBag, Plus, Minus, Trash2, Send, Store, Lightbulb, Tag } from 'lucide-react'
 
 interface CartItem extends Product {
@@ -221,15 +222,7 @@ export default function CatalogPage() {
                   }`}
                 >
                   <div>
-                    {product.image_url ? (
-                      <div className="h-24 w-full bg-gray-50 rounded-xl mb-2 flex items-center justify-center overflow-hidden">
-                        <img src={product.image_url} alt={product.name} className="h-full object-contain" />
-                      </div>
-                    ) : (
-                      <div className="h-24 w-full bg-gray-100 rounded-xl mb-2 flex items-center justify-center text-gray-300">
-                        <Store className="w-8 h-8 stroke-1" />
-                      </div>
-                    )}
+                    <ProductImage src={product.image_url} alt={product.name} className="aspect-square w-full rounded-xl mb-2" iconClassName="w-8 h-8" />
 
                     <h3 className="font-bold text-gray-800 text-xs leading-tight line-clamp-2">{product.name}</h3>
 
