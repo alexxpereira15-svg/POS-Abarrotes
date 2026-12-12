@@ -202,7 +202,7 @@ export default function CatalogPage() {
         </div>
 
         {/* LISTADO DE PRODUCTOS CON ETIQUETAS DE PROMOCIÓN */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           {loading ? (
             <div className="col-span-full text-center py-12 text-gray-400 text-xs">Cargando productos disponibles...</div>
           ) : filteredProducts.length === 0 ? (
@@ -222,9 +222,9 @@ export default function CatalogPage() {
                   }`}
                 >
                   <div>
-                    <ProductImage src={product.image_url} alt={product.name} className="aspect-square w-full rounded-xl mb-2" iconClassName="w-8 h-8" />
+                    <ProductImage src={product.image_url} alt={product.name} className="aspect-square w-full rounded-xl mb-2" iconClassName="w-12 h-12" />
 
-                    <h3 className="font-bold text-gray-800 text-xs leading-tight line-clamp-2">{product.name}</h3>
+                    <h3 className="font-bold text-gray-800 text-sm leading-tight line-clamp-2">{product.name}</h3>
 
                     {/* BADGE VISUAL DE PROMOCIÓN */}
                     {hasPromo && (

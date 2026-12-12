@@ -326,7 +326,7 @@ export default function POSPage() {
         </div>
 
         {/* Grid de Productos */}
-        <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 p-1 align-content-start">
+        <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-4 p-1 align-content-start">
           {loading ? (
             <div className="col-span-full text-center py-10 text-gray-500 text-sm">Cargando productos...</div>
           ) : filteredProducts.length === 0 ? (
@@ -363,9 +363,9 @@ export default function POSPage() {
                       )}
                     </div>
 
-                    <ProductImage src={product.image_url} alt={product.name} className="aspect-square w-full rounded-md mb-1.5" iconClassName="w-8 h-8" />
+                    <ProductImage src={product.image_url} alt={product.name} className="aspect-square w-full rounded-md mb-1.5" iconClassName="w-12 h-12" />
 
-                    <h3 className="font-semibold text-gray-800 text-xs line-clamp-2 leading-tight">{product.name}</h3>
+                    <h3 className="font-semibold text-gray-800 text-sm line-clamp-2 leading-tight">{product.name}</h3>
 
                     {/* ETIQUETA DE PROMOCIÓN */}
                     {hasPromo && (
