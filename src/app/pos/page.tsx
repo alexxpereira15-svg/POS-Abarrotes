@@ -241,6 +241,18 @@ export default function POSPage() {
     }
   }
 
+  // Enter en el modal de cobro confirma la venta (el botón de confirmar
+  // está deshabilitado si falta dinero en efectivo, así que la validación
+  // también se hace aquí: Enter no debe cobrar con un monto menor al total)
+  const handleCheckoutSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (paymentMethod === 'EFECTIVO' && parseFloat(amountPaid) < totalCart) {
+      alert('El monto recibido es menor al total de la venta.')
+      return
+    }
+    handleProcessSale()
+  }
+
   const generateWhatsAppLink = () => {
     if (!completedSale) return ''
     let text = `*Ticket de Compra - Abarrotes el niño*\n`
@@ -511,8 +523,10 @@ export default function POSPage() {
                   <p className="text-2xl font-black text-blue-900">${totalCart.toFixed(2)}</p>
                 </div>
 
+                <form onSubmit={handleCheckoutSubmit}>
                 <div className="grid grid-cols-3 gap-2 mb-3">
                   <button
+                    type="button"
                     onClick={() => setPaymentMethod('EFECTIVO')}
                     className={`py-2 px-2 rounded-xl border text-[11px] font-bold flex flex-col items-center gap-1 ${
                       paymentMethod === 'EFECTIVO' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-600'
@@ -521,6 +535,7 @@ export default function POSPage() {
                     <DollarSign className="w-4 h-4" /> Efectivo
                   </button>
                   <button
+                    type="button"
                     onClick={() => setPaymentMethod('TRANSFERENCIA')}
                     className={`py-2 px-2 rounded-xl border text-[11px] font-bold flex flex-col items-center gap-1 ${
                       paymentMethod === 'TRANSFERENCIA' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-600'
@@ -529,6 +544,7 @@ export default function POSPage() {
                     <CreditCard className="w-4 h-4" /> Transferencia
                   </button>
                   <button
+                    type="button"
                     onClick={() => setPaymentMethod('CREDITO')}
                     className={`py-2 px-2 rounded-xl border text-[11px] font-bold flex flex-col items-center gap-1 ${
                       paymentMethod === 'CREDITO' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-600'
@@ -600,8 +616,8 @@ export default function POSPage() {
                 )}
 
                 <button
+                  type="submit"
                   disabled={processing || (paymentMethod === 'EFECTIVO' && parseFloat(amountPaid) < totalCart) || isCreditExceeded}
-                  onClick={handleProcessSale}
                   className={`w-full py-3 rounded-xl font-bold text-white shadow-md text-sm transition-all ${
                     processing || (paymentMethod === 'EFECTIVO' && parseFloat(amountPaid) < totalCart) || isCreditExceeded
                       ? 'bg-gray-300 cursor-not-allowed'
@@ -610,6 +626,7 @@ export default function POSPage() {
                 >
                   {processing ? 'Guardando...' : 'Confirmar Venta'}
                 </button>
+                </form>
               </div>
             )}
           </div>

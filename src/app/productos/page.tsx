@@ -36,6 +36,8 @@ export default function ProductsPage() {
   const [stock, setStock] = useState('')
   const [minStock, setMinStock] = useState('5')
   const [imageUrl, setImageUrl] = useState('')
+  const [isActive, setIsActive] = useState(true)
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL')
 
   // Campos de Promoción
   const [promoType, setPromoType] = useState<'NONE' | 'COMBO_QTY'>('NONE')
@@ -67,6 +69,7 @@ export default function ProductsPage() {
       setStock(product.stock.toString())
       setMinStock(product.min_stock.toString())
       setImageUrl(product.image_url || '')
+      setIsActive(product.is_active !== false)
 
       const p = product as any
       setPromoType(p.promo_type === 'COMBO_QTY' ? 'COMBO_QTY' : 'NONE')
@@ -82,6 +85,7 @@ export default function ProductsPage() {
       setStock('0')
       setMinStock('5')
       setImageUrl('')
+      setIsActive(true)
 
       setPromoType('NONE')
       setPromoQty('')
@@ -169,7 +173,7 @@ export default function ProductsPage() {
       stock: parseInt(stock) || 0,
       min_stock: parseInt(minStock) || 5,
       image_url: imageUrl.trim() || null,
-      is_active: true,
+      is_active: isActive,
 
       promo_type: promoType,
       promo_qty: promoType === 'COMBO_QTY' ? (parseInt(promoQty) || null) : null,
@@ -219,7 +223,12 @@ export default function ProductsPage() {
     const matchesCategory = selectedCategory ? product.category_id === selectedCategory : true
     const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           product.sku_code.toLowerCase().includes(searchQuery.toLowerCase())
-    return matchesCategory && matchesSearch
+    const matchesStatus = statusFilter === 'ALL'
+      ? true
+      : statusFilter === 'ACTIVE'
+        ? product.is_active !== false
+        : product.is_active === false
+    return matchesCategory && matchesSearch && matchesStatus
   })
 
   return (
@@ -264,6 +273,16 @@ export default function ProductsPage() {
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </select>
+
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'ACTIVE' | 'INACTIVE')}
+          className="p-1.5 bg-gray-50 border rounded-xl text-xs font-semibold text-gray-700"
+        >
+          <option value="ALL">Todos los Productos</option>
+          <option value="ACTIVE">Solo Activos</option>
+          <option value="INACTIVE">Solo Inactivos</option>
+        </select>
       </div>
 
       {/* TABLA DE PRODUCTOS */}
@@ -292,7 +311,7 @@ export default function ProductsPage() {
                   const hasPromo = p.promo_type === 'COMBO_QTY' && p.promo_qty && p.promo_price
 
                   return (
-                    <tr key={p.id} className="hover:bg-gray-50/50 transition-colors">
+                    <tr key={p.id} className={`hover:bg-gray-50/50 transition-colors ${p.is_active === false ? 'opacity-60' : ''}`}>
                       <td className="p-3 font-bold text-gray-800 flex items-center gap-2">
                         {p.image_url ? (
                           <img src={p.image_url} alt={p.name} className="w-8 h-8 rounded-lg object-cover border" />
@@ -302,6 +321,9 @@ export default function ProductsPage() {
                           </div>
                         )}
                         <span>{p.name}</span>
+                        {p.is_active === false && (
+                          <span className="px-2 py-0.5 bg-gray-200 text-gray-600 rounded font-black text-[10px]">Inactivo</span>
+                        )}
                       </td>
                       <td className="p-3 font-mono text-gray-500">{p.sku_code}</td>
                       <td className="p-3 font-extrabold text-gray-900">${p.price.toFixed(2)}</td>
@@ -574,6 +596,34 @@ export default function ProductsPage() {
                   onChange={(e) => setImageUrl(e.target.value)}
                   className="w-full p-2 bg-gray-50 border rounded-xl text-xs"
                 />
+              </div>
+
+              {/* INTERRUPTOR ACTIVO / INACTIVO */}
+              <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl flex items-center justify-between gap-3">
+                <div>
+                  <span className="font-bold text-gray-700 block">Producto activo</span>
+                  <span className="text-[11px] text-gray-500">
+                    {isActive
+                      ? 'Visible en el POS y en el Catálogo.'
+                      : 'Oculto del POS y del Catálogo. Se conserva en ventas y reportes.'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isActive}
+                  aria-label="Producto activo"
+                  onClick={() => setIsActive(!isActive)}
+                  className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
+                    isActive ? 'bg-blue-600' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${
+                      isActive ? 'left-[22px]' : 'left-0.5'
+                    }`}
+                  />
+                </button>
               </div>
 
               <div className="flex gap-2 pt-3">
