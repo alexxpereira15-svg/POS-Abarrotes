@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Customer } from '@/types'
+import { Customer, CreditCycle } from '@/types'
+import { getOrCreateOpenCycle, closeCycleIfPaidOff } from '@/lib/creditCycles'
 import { UserPlus, Search, DollarSign, FileText, Share2, X, CreditCard, Pencil } from 'lucide-react'
 
 export default function CustomersPage() {
@@ -17,6 +18,8 @@ export default function CustomersPage() {
   const [statementCustomer, setStatementCustomer] = useState<Customer | null>(null)
   const [statementData, setStatementData] = useState<{ sales: any[]; payments: any[] }>({ sales: [], payments: [] })
   const [loadingStatement, setLoadingStatement] = useState(false)
+  const [cycles, setCycles] = useState<CreditCycle[]>([])
+  const [selectedCycleId, setSelectedCycleId] = useState<string | null>(null)
 
   // Formulario Nuevo Cliente
   const [fullName, setFullName] = useState('')
@@ -47,13 +50,12 @@ export default function CustomersPage() {
     fetchCustomers()
   }, [])
 
-  // Cargar Estado de Cuenta (Compras fiadas + Abonos)
-  const openStatement = async (c: Customer) => {
-    setStatementCustomer(c)
+  // Cargar Estado de Cuenta de un ciclo (compras fiadas + abonos de ese ciclo)
+  const loadStatementCycle = async (customerId: string, cycleId: string) => {
     setLoadingStatement(true)
 
     try {
-      // 1. Consultar ventas a crédito con sus items
+      // 1. Consultar ventas a crédito del ciclo con sus items
       const { data: salesData } = await supabase
         .from('sales')
         .select(`
@@ -63,15 +65,17 @@ export default function CustomersPage() {
             products ( name )
           )
         `)
-        .eq('customer_id', c.id)
+        .eq('customer_id', customerId)
         .eq('payment_type', 'CREDITO')
+        .eq('cycle_id', cycleId)
         .order('created_at', { ascending: false })
 
-      // 2. Consultar abonos
+      // 2. Consultar abonos del ciclo
       const { data: paymentsData } = await supabase
         .from('customer_payments')
         .select('*')
-        .eq('customer_id', c.id)
+        .eq('customer_id', customerId)
+        .eq('cycle_id', cycleId)
         .order('created_at', { ascending: false })
 
       setStatementData({
@@ -85,6 +89,45 @@ export default function CustomersPage() {
     }
   }
 
+  // Abrir Estado de Cuenta: carga los ciclos del cliente y muestra el actual
+  const openStatement = async (c: Customer) => {
+    setStatementCustomer(c)
+    setLoadingStatement(true)
+    setCycles([])
+    setSelectedCycleId(null)
+
+    try {
+      const { data: cyclesData } = await supabase
+        .from('credit_cycles')
+        .select('*')
+        .eq('customer_id', c.id)
+        .order('opened_at', { ascending: false })
+
+      const list = (cyclesData || []) as CreditCycle[]
+      setCycles(list)
+
+      // Por defecto: el ciclo abierto; si no hay, el más reciente (cerrado).
+      const current = list.find(cy => !cy.closed_at) || list[0]
+      if (current) {
+        setSelectedCycleId(current.id)
+        await loadStatementCycle(c.id, current.id)
+      } else {
+        setStatementData({ sales: [], payments: [] })
+        setLoadingStatement(false)
+      }
+    } catch (err) {
+      console.error(err)
+      setLoadingStatement(false)
+    }
+  }
+
+  // Cambiar de ciclo en el Estado de Cuenta
+  const handleCycleChange = (cycleId: string) => {
+    if (!statementCustomer) return
+    setSelectedCycleId(cycleId)
+    loadStatementCycle(statementCustomer.id, cycleId)
+  }
+
   // Generar WhatsApp con Estado de Cuenta
   const generateStatementWhatsApp = () => {
     if (!statementCustomer) return ''
@@ -92,6 +135,10 @@ export default function CustomersPage() {
     let text = `*Estado de Cuenta - La Tiendita*\n`
     text += `Cliente: *${statementCustomer.full_name}*\n`
     text += `Fecha: ${new Date().toLocaleDateString('es-MX')}\n`
+    const ciclo = cycles.find(cy => cy.id === selectedCycleId)
+    if (ciclo) {
+      text += `Ciclo: ${new Date(ciclo.opened_at).toLocaleDateString('es-MX')} - ${ciclo.closed_at ? new Date(ciclo.closed_at).toLocaleDateString('es-MX') : 'abierto'}\n`
+    }
     text += `--------------------------------\n`
     text += `*DEUDA ACTUAL PENDIENTE: $${statementCustomer.current_balance.toFixed(2)}*\n`
     text += `--------------------------------\n\n`
@@ -195,11 +242,15 @@ export default function CustomersPage() {
     setProcessing(true)
 
     try {
+      // El abono va al ciclo abierto del cliente (si no hay, se abre uno).
+      const cycle = await getOrCreateOpenCycle(supabase, selectedCustomer.id)
+
       const { error: payError } = await supabase.from('customer_payments').insert({
         customer_id: selectedCustomer.id,
         amount: amount,
         payment_method: paymentMethod,
-        notes: notes.trim() || 'Abono a cuenta'
+        notes: notes.trim() || 'Abono a cuenta',
+        cycle_id: cycle.id
       })
 
       if (payError) throw payError
@@ -211,6 +262,9 @@ export default function CustomersPage() {
         .eq('id', selectedCustomer.id)
 
       if (custError) throw custError
+
+      // Si la deuda quedó en $0, el ciclo se cierra; el próximo cargo abre uno nuevo.
+      await closeCycleIfPaidOff(supabase, cycle.id, newBalance)
 
       if (paymentMethod === 'EFECTIVO') {
         await supabase.from('cash_movements').insert({
@@ -341,6 +395,31 @@ export default function CustomersPage() {
               <span className="text-xs font-bold text-red-700">Deuda Pendiente Total:</span>
               <span className="text-xl font-black text-red-700">${statementCustomer.current_balance.toFixed(2)}</span>
             </div>
+
+            {/* SELECTOR DE CICLO DE CUENTA */}
+            {cycles.length > 0 && (
+              <div>
+                <label className="text-xs font-semibold text-gray-600">Ciclo de cuenta</label>
+                <select
+                  value={selectedCycleId || ''}
+                  onChange={(e) => handleCycleChange(e.target.value)}
+                  className="w-full mt-1 p-2 bg-gray-50 border rounded-lg text-sm font-medium"
+                >
+                  {cycles.map(cy => (
+                    <option key={cy.id} value={cy.id}>
+                      {cy.closed_at
+                        ? `Ciclo ${new Date(cy.opened_at).toLocaleDateString('es-MX')} – ${new Date(cy.closed_at).toLocaleDateString('es-MX')} (cerrado)`
+                        : `Ciclo actual (abierto el ${new Date(cy.opened_at).toLocaleDateString('es-MX')})`}
+                    </option>
+                  ))}
+                </select>
+                {!loadingStatement && selectedCycleId && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    Deuda de este ciclo: <span className="font-bold text-gray-800">${(statementData.sales.reduce((a, s) => a + s.total_amount, 0) - statementData.payments.reduce((a, p) => a + p.amount, 0)).toFixed(2)}</span>
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="flex-1 overflow-y-auto space-y-4 pr-1">
               {loadingStatement ? (
