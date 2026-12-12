@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Customer } from '@/types'
-import { UserPlus, Search, DollarSign, FileText, Share2, X, CreditCard } from 'lucide-react'
+import { UserPlus, Search, DollarSign, FileText, Share2, X, CreditCard, Pencil } from 'lucide-react'
 
 export default function CustomersPage() {
   const supabase = createClient()
@@ -22,6 +22,12 @@ export default function CustomersPage() {
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [creditLimit, setCreditLimit] = useState('500')
+
+  // Editar Cliente
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
+  const [editFullName, setEditFullName] = useState('')
+  const [editPhone, setEditPhone] = useState('')
+  const [editCreditLimit, setEditCreditLimit] = useState('')
 
   // Formulario Abono
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
@@ -130,6 +136,47 @@ export default function CustomersPage() {
       setFullName('')
       setPhone('')
       setCreditLimit('500')
+      fetchCustomers()
+    }
+  }
+
+  // Abrir Edición de Cliente (prellenar formulario)
+  const openEditCustomer = (c: Customer) => {
+    setEditingCustomer(c)
+    setEditFullName(c.full_name)
+    setEditPhone(c.phone || '')
+    setEditCreditLimit(String(c.credit_limit))
+  }
+
+  // Actualizar Cliente
+  const handleUpdateCustomer = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingCustomer) return
+
+    if (!editFullName.trim()) {
+      alert('El nombre no puede estar vacío.')
+      return
+    }
+
+    const limit = parseFloat(editCreditLimit)
+    if (isNaN(limit) || limit < 0) {
+      alert('Ingresa un límite de crédito válido (0 o más).')
+      return
+    }
+
+    const { error } = await supabase.from('customers').update({
+      full_name: editFullName.trim(),
+      phone: editPhone.trim() || null,
+      credit_limit: limit
+    }).eq('id', editingCustomer.id)
+
+    if (error) {
+      alert('Error al actualizar cliente.')
+    } else {
+      setEditingCustomer(null)
+      setEditFullName('')
+      setEditPhone('')
+      setEditCreditLimit('')
       fetchCustomers()
     }
   }
@@ -260,6 +307,13 @@ export default function CustomersPage() {
                     >
                       <DollarSign className="w-3.5 h-3.5" />
                       Abonar
+                    </button>
+                    <button
+                      onClick={() => openEditCustomer(c)}
+                      className="py-1.5 px-2.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg font-bold text-xs inline-flex items-center gap-1"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      Editar
                     </button>
                   </td>
                 </tr>
@@ -407,6 +461,62 @@ export default function CustomersPage() {
                 <button
                   type="button"
                   onClick={() => setShowNewModal(false)}
+                  className="flex-1 py-2 bg-gray-100 text-gray-700 rounded-lg text-xs font-bold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold"
+                >
+                  Guardar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: EDITAR CLIENTE */}
+      {editingCustomer && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
+            <h3 className="text-lg font-bold text-gray-900">Editar Cliente</h3>
+            <form onSubmit={handleUpdateCustomer} className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-gray-600">Nombre Completo *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej. Juan Pérez"
+                  value={editFullName}
+                  onChange={(e) => setEditFullName(e.target.value)}
+                  className="w-full mt-1 p-2 bg-gray-50 border rounded-lg text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-600">Teléfono (Opcional)</label>
+                <input
+                  type="text"
+                  placeholder="Ej. 9991234567"
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  className="w-full mt-1 p-2 bg-gray-50 border rounded-lg text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-600">Límite de Crédito ($)</label>
+                <input
+                  type="number"
+                  value={editCreditLimit}
+                  onChange={(e) => setEditCreditLimit(e.target.value)}
+                  className="w-full mt-1 p-2 bg-gray-50 border rounded-lg text-sm font-bold"
+                />
+              </div>
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingCustomer(null)}
                   className="flex-1 py-2 bg-gray-100 text-gray-700 rounded-lg text-xs font-bold"
                 >
                   Cancelar
