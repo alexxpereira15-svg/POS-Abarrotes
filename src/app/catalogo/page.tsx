@@ -138,7 +138,7 @@ export default function CatalogPage() {
       
       {/* ENCABEZADO PÚBLICO */}
       <header className="bg-blue-700 text-white sticky top-0 z-30 shadow-md">
-        <div className="max-w-3xl mx-auto p-4 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-white/10 rounded-xl">
               <Store className="w-6 h-6 text-white" />
@@ -164,7 +164,7 @@ export default function CatalogPage() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto p-4 space-y-6">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         
         {/* BUSCADOR */}
         <div className="relative">
@@ -202,7 +202,7 @@ export default function CatalogPage() {
         </div>
 
         {/* LISTADO DE PRODUCTOS CON ETIQUETAS DE PROMOCIÓN */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {loading ? (
             <div className="col-span-full text-center py-12 text-gray-400 text-xs">Cargando productos disponibles...</div>
           ) : filteredProducts.length === 0 ? (
@@ -300,7 +300,7 @@ export default function CatalogPage() {
 
       {/* BARRA INFERIOR FLOTANTE DE PEDIDO */}
       {totalItems > 0 && !isCartOpen && (
-        <div className="fixed bottom-4 left-4 right-4 max-w-3xl mx-auto z-20">
+        <div className="fixed bottom-4 left-4 right-4 max-w-7xl mx-auto z-20">
           <button
             onClick={() => setIsCartOpen(true)}
             className="w-full py-3 px-5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold shadow-xl flex items-center justify-between active:scale-[0.99] transition-all"
