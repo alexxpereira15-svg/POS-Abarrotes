@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Product, Category } from '@/types'
+import ProductImage from '@/components/shared/ProductImage'
 import { Search, ShoppingBag, Plus, Minus, Trash2, Send, Store, Lightbulb, Tag } from 'lucide-react'
 
 interface CartItem extends Product {
@@ -137,7 +138,7 @@ export default function CatalogPage() {
       
       {/* ENCABEZADO PÚBLICO */}
       <header className="bg-blue-700 text-white sticky top-0 z-30 shadow-md">
-        <div className="max-w-3xl mx-auto p-4 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-white/10 rounded-xl">
               <Store className="w-6 h-6 text-white" />
@@ -163,7 +164,7 @@ export default function CatalogPage() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto p-4 space-y-6">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         
         {/* BUSCADOR */}
         <div className="relative">
@@ -201,7 +202,7 @@ export default function CatalogPage() {
         </div>
 
         {/* LISTADO DE PRODUCTOS CON ETIQUETAS DE PROMOCIÓN */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {loading ? (
             <div className="col-span-full text-center py-12 text-gray-400 text-xs">Cargando productos disponibles...</div>
           ) : filteredProducts.length === 0 ? (
@@ -221,17 +222,9 @@ export default function CatalogPage() {
                   }`}
                 >
                   <div>
-                    {product.image_url ? (
-                      <div className="h-24 w-full bg-gray-50 rounded-xl mb-2 flex items-center justify-center overflow-hidden">
-                        <img src={product.image_url} alt={product.name} className="h-full object-contain" />
-                      </div>
-                    ) : (
-                      <div className="h-24 w-full bg-gray-100 rounded-xl mb-2 flex items-center justify-center text-gray-300">
-                        <Store className="w-8 h-8 stroke-1" />
-                      </div>
-                    )}
+                    <ProductImage src={product.image_url} alt={product.name} className="aspect-square w-full rounded-xl mb-2" iconClassName="w-12 h-12" />
 
-                    <h3 className="font-bold text-gray-800 text-xs leading-tight line-clamp-2">{product.name}</h3>
+                    <h3 className="font-bold text-gray-800 text-sm leading-tight line-clamp-2">{product.name}</h3>
 
                     {/* BADGE VISUAL DE PROMOCIÓN */}
                     {hasPromo && (
@@ -307,7 +300,7 @@ export default function CatalogPage() {
 
       {/* BARRA INFERIOR FLOTANTE DE PEDIDO */}
       {totalItems > 0 && !isCartOpen && (
-        <div className="fixed bottom-4 left-4 right-4 max-w-3xl mx-auto z-20">
+        <div className="fixed bottom-4 left-4 right-4 max-w-7xl mx-auto z-20">
           <button
             onClick={() => setIsCartOpen(true)}
             className="w-full py-3 px-5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold shadow-xl flex items-center justify-between active:scale-[0.99] transition-all"

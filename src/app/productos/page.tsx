@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Product, Category } from '@/types'
-import { Plus, Edit, Trash2, Search, Package, Tag, ArrowUpRight } from 'lucide-react'
+import ProductImage from '@/components/shared/ProductImage'
+import { Plus, Edit, Trash2, Search, Tag, ArrowUpRight } from 'lucide-react'
 
 export default function ProductsPage() {
   const supabase = createClient()
@@ -162,6 +163,20 @@ export default function ProductsPage() {
       return
     }
 
+    // La imagen es opcional, pero si trae link debe ser una URL válida (http/https)
+    const trimmedImageUrl = imageUrl.trim()
+    if (trimmedImageUrl) {
+      try {
+        const parsedUrl = new URL(trimmedImageUrl)
+        if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+          throw new Error('protocolo no permitido')
+        }
+      } catch {
+        alert('La URL de la imagen no es válida. Usa un link completo que empiece con http:// o https://, o déjala vacía.')
+        return
+      }
+    }
+
     setSaving(true)
 
     const productPayload = {
@@ -172,7 +187,7 @@ export default function ProductsPage() {
       cost_price: parseFloat(costPrice) || 0,
       stock: parseInt(stock) || 0,
       min_stock: parseInt(minStock) || 5,
-      image_url: imageUrl.trim() || null,
+      image_url: trimmedImageUrl || null,
       is_active: isActive,
 
       promo_type: promoType,
@@ -313,13 +328,7 @@ export default function ProductsPage() {
                   return (
                     <tr key={p.id} className={`hover:bg-gray-50/50 transition-colors ${p.is_active === false ? 'opacity-60' : ''}`}>
                       <td className="p-3 font-bold text-gray-800 flex items-center gap-2">
-                        {p.image_url ? (
-                          <img src={p.image_url} alt={p.name} className="w-8 h-8 rounded-lg object-cover border" />
-                        ) : (
-                          <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400">
-                            <Package className="w-4 h-4" />
-                          </div>
-                        )}
+                        <ProductImage src={p.image_url} alt={p.name} className="w-12 h-12 rounded-lg shrink-0" iconClassName="w-5 h-5" />
                         <span>{p.name}</span>
                         {p.is_active === false && (
                           <span className="px-2 py-0.5 bg-gray-200 text-gray-600 rounded font-black text-[10px]">Inactivo</span>
@@ -596,6 +605,7 @@ export default function ProductsPage() {
                   onChange={(e) => setImageUrl(e.target.value)}
                   className="w-full p-2 bg-gray-50 border rounded-xl text-xs"
                 />
+                <p className="text-[11px] text-gray-400 mt-1">Debe ser un link completo que empiece con http:// o https://. Si se deja vacío, se muestra una imagen de respaldo.</p>
               </div>
 
               {/* INTERRUPTOR ACTIVO / INACTIVO */}
