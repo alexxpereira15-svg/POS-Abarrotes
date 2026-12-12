@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Product, Category } from '@/types'
+import { Product, Category, PromoType } from '@/types'
+import { getPromoBadge } from '@/lib/promos'
 import ProductImage from '@/components/shared/ProductImage'
 import { Plus, Edit, Trash2, Search, Tag, ArrowUpRight } from 'lucide-react'
 
@@ -41,9 +42,17 @@ export default function ProductsPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL')
 
   // Campos de Promoción
-  const [promoType, setPromoType] = useState<'NONE' | 'COMBO_QTY'>('NONE')
+  const [promoType, setPromoType] = useState<PromoType>('NONE')
   const [promoQty, setPromoQty] = useState('')
   const [promoPrice, setPromoPrice] = useState('')
+  const [promoEndsAt, setPromoEndsAt] = useState('')
+
+  // Convierte una fecha ISO (de la base) al formato que usa el input datetime-local
+  const toDatetimeLocal = (iso: string) => {
+    const d = new Date(iso)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
 
   const fetchData = async () => {
     setLoading(true)
@@ -73,9 +82,10 @@ export default function ProductsPage() {
       setIsActive(product.is_active !== false)
 
       const p = product as any
-      setPromoType(p.promo_type === 'COMBO_QTY' ? 'COMBO_QTY' : 'NONE')
+      setPromoType(p.promo_type === 'COMBO_QTY' || p.promo_type === 'BULK' || p.promo_type === 'SALE' ? p.promo_type : 'NONE')
       setPromoQty(p.promo_qty ? p.promo_qty.toString() : '')
       setPromoPrice(p.promo_price ? p.promo_price.toString() : '')
+      setPromoEndsAt(p.promo_ends_at ? toDatetimeLocal(p.promo_ends_at) : '')
     } else {
       setEditingProduct(null)
       setName('')
@@ -91,6 +101,7 @@ export default function ProductsPage() {
       setPromoType('NONE')
       setPromoQty('')
       setPromoPrice('')
+      setPromoEndsAt('')
     }
     setIsModalOpen(true)
   }
@@ -177,6 +188,29 @@ export default function ProductsPage() {
       }
     }
 
+    // Validación de la promoción según su tipo
+    const normalPrice = parseFloat(price) || 0
+    if (promoType === 'COMBO_QTY' || promoType === 'BULK') {
+      if (!promoQty || parseInt(promoQty) <= 0 || !promoPrice || parseFloat(promoPrice) <= 0) {
+        alert('Completa la cantidad y el precio de la promoción.')
+        return
+      }
+    }
+    if (promoType === 'BULK' && parseFloat(promoPrice) >= normalPrice) {
+      alert('El precio por volumen debe ser menor al precio normal.')
+      return
+    }
+    if (promoType === 'SALE') {
+      if (!promoPrice || parseFloat(promoPrice) <= 0) {
+        alert('Ingresa el precio de oferta.')
+        return
+      }
+      if (parseFloat(promoPrice) >= normalPrice) {
+        alert('El precio de oferta debe ser menor al precio normal.')
+        return
+      }
+    }
+
     setSaving(true)
 
     const productPayload = {
@@ -191,8 +225,9 @@ export default function ProductsPage() {
       is_active: isActive,
 
       promo_type: promoType,
-      promo_qty: promoType === 'COMBO_QTY' ? (parseInt(promoQty) || null) : null,
-      promo_price: promoType === 'COMBO_QTY' ? (parseFloat(promoPrice) || null) : null
+      promo_qty: (promoType === 'COMBO_QTY' || promoType === 'BULK') ? (parseInt(promoQty) || null) : null,
+      promo_price: promoType === 'NONE' ? null : (parseFloat(promoPrice) || null),
+      promo_ends_at: promoType === 'SALE' && promoEndsAt ? new Date(promoEndsAt).toISOString() : null
     }
 
     try {
@@ -323,7 +358,7 @@ export default function ProductsPage() {
               ) : (
                 filteredProducts.map((p: any) => {
                   const isLow = p.stock <= p.min_stock
-                  const hasPromo = p.promo_type === 'COMBO_QTY' && p.promo_qty && p.promo_price
+                  const promoBadge = getPromoBadge(p)
 
                   return (
                     <tr key={p.id} className={`hover:bg-gray-50/50 transition-colors ${p.is_active === false ? 'opacity-60' : ''}`}>
@@ -338,10 +373,10 @@ export default function ProductsPage() {
                       <td className="p-3 font-extrabold text-gray-900">${p.price.toFixed(2)}</td>
                       <td className="p-3 text-gray-500">${(p.cost_price || 0).toFixed(2)}</td>
                       <td className="p-3">
-                        {hasPromo ? (
+                        {promoBadge ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-100 text-amber-800 rounded font-black text-[10px]">
                             <Tag className="w-3 h-3" />
-                            {p.promo_qty}x${p.promo_price.toFixed(2)}
+                            {promoBadge}
                           </span>
                         ) : (
                           <span className="text-gray-400 text-[10px]">Sin Promo</span>
@@ -538,37 +573,76 @@ export default function ProductsPage() {
                 <div>
                   <select
                     value={promoType}
-                    onChange={(e: any) => setPromoType(e.target.value)}
+                    onChange={(e: any) => setPromoType(e.target.value as PromoType)}
                     className="w-full p-2 bg-white border rounded-xl text-xs font-semibold"
                   >
                     <option value="NONE">Sin Promoción</option>
                     <option value="COMBO_QTY">Combo por Cantidad (Ej. 2 por $10)</option>
+                    <option value="BULK">Precio por Volumen (Ej. 5 o más a $18 c/u)</option>
+                    <option value="SALE">Precio de Oferta (Ej. antes $25, ahora $20)</option>
                   </select>
                 </div>
 
-                {promoType === 'COMBO_QTY' && (
+                {(promoType === 'COMBO_QTY' || promoType === 'BULK') && (
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     <div>
-                      <label className="font-bold text-amber-800 block mb-1">Piezas necesarias</label>
+                      <label className="font-bold text-amber-800 block mb-1">
+                        {promoType === 'BULK' ? 'A partir de cuántas piezas' : 'Piezas necesarias'}
+                      </label>
                       <input
                         type="number"
-                        placeholder="2"
+                        placeholder={promoType === 'BULK' ? '5' : '2'}
                         value={promoQty}
                         onChange={(e) => setPromoQty(e.target.value)}
                         className="w-full p-2 bg-white border rounded-xl font-bold"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-amber-800 block mb-1">Precio del Combo ($)</label>
+                      <label className="font-bold text-amber-800 block mb-1">
+                        {promoType === 'BULK' ? 'Precio por pieza ($)' : 'Precio del Combo ($)'}
+                      </label>
                       <input
                         type="number"
                         step="0.50"
-                        placeholder="10.00"
+                        placeholder={promoType === 'BULK' ? '18.00' : '10.00'}
                         value={promoPrice}
                         onChange={(e) => setPromoPrice(e.target.value)}
                         className="w-full p-2 bg-white border rounded-xl font-bold text-emerald-700"
                       />
                     </div>
+                    {promoType === 'BULK' && (
+                      <p className="col-span-2 text-[11px] text-amber-700">
+                        A partir de esa cantidad, cada pieza se cobra a ese precio. Si llevan menos, se cobra el precio normal.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {promoType === 'SALE' && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div>
+                      <label className="font-bold text-amber-800 block mb-1">Precio de oferta ($)</label>
+                      <input
+                        type="number"
+                        step="0.50"
+                        placeholder="20.00"
+                        value={promoPrice}
+                        onChange={(e) => setPromoPrice(e.target.value)}
+                        className="w-full p-2 bg-white border rounded-xl font-bold text-emerald-700"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-amber-800 block mb-1">Fin de la oferta (opcional)</label>
+                      <input
+                        type="datetime-local"
+                        value={promoEndsAt}
+                        onChange={(e) => setPromoEndsAt(e.target.value)}
+                        className="w-full p-2 bg-white border rounded-xl font-bold"
+                      />
+                    </div>
+                    <p className="col-span-2 text-[11px] text-amber-700">
+                      Si no pones fecha, la oferta aplica hasta que la quites. Cuando pasa la fecha, se cobra el precio normal.
+                    </p>
                   </div>
                 )}
               </div>
