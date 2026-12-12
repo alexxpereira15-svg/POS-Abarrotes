@@ -24,6 +24,13 @@ export interface Product {
   promo_ends_at?: string | null;
 }
 
+export interface CreditCycle {
+  id: string
+  customer_id: string
+  opened_at: string
+  closed_at: string | null
+}
+
 export interface Customer {
   id: string;
   full_name: string;
@@ -42,5 +49,6 @@ export interface Sale {
   payment_type: PaymentMethod;
   total_amount: number;
   status: 'PAGADA' | 'PENDIENTE_PAGO' | 'CANCELADA';
+  cycle_id?: string | null;
   created_at: string;
 }

@@ -7,6 +7,7 @@ import ProductImage from '@/components/shared/ProductImage'
 import { Search, ShoppingCart, Trash2, Plus, Minus, DollarSign, X, CheckCircle, Share2, CreditCard, User, AlertTriangle, UserPlus, Tag } from 'lucide-react'
 
 import { calculateItemSubtotal, getEffectiveUnitPrice, getPromoBadge, hasPromoApplied, isSaleActive } from '@/lib/promos'
+import { getOrCreateOpenCycle } from '@/lib/creditCycles'
 
 interface CartItem extends Product {
   quantity: number;
@@ -155,7 +156,15 @@ export default function POSPage() {
 
     try {
       const saleCode = `VTA-${Math.floor(100000 + Math.random() * 900000)}`
-      
+
+      // Venta a crédito: va al ciclo abierto del cliente (si no hay, se abre
+      // uno nuevo automáticamente). Las ventas de contado no llevan ciclo.
+      let cycleId: string | null = null
+      if (paymentMethod === 'CREDITO' && activeCustomer) {
+        const cycle = await getOrCreateOpenCycle(supabase, activeCustomer.id)
+        cycleId = cycle.id
+      }
+
       const { data: saleData, error: saleError } = await supabase
         .from('sales')
         .insert({
@@ -163,7 +172,8 @@ export default function POSPage() {
           customer_id: selectedCustomer || null,
           payment_type: paymentMethod,
           total_amount: totalCart,
-          status: paymentMethod === 'CREDITO' ? 'PENDIENTE_PAGO' : 'PAGADA'
+          status: paymentMethod === 'CREDITO' ? 'PENDIENTE_PAGO' : 'PAGADA',
+          cycle_id: cycleId
         })
         .select()
         .single()
